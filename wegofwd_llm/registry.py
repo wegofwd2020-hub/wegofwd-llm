@@ -131,13 +131,59 @@ PROVIDER_REGISTRY: dict[str, ProviderSpec] = {
         capabilities=Capabilities(json_object=True, tools=True, max_context=64_000),
         managed_env_key="DEEPSEEK_API_KEY",
     ),
+    # DashScope is REGION-SPLIT, and the two halves do not share credentials: a
+    # key issued in one region fails authentication against the other's host.
+    # A Singapore-issued key sent to the mainland URL below returns
+    # LLMAuthError "qwen authentication failed" — which reads as a bad key and
+    # is not one. That misdiagnosis cost a debugging session downstream on
+    # 2026-09-14.
+    #
+    # Two explicit entries rather than one endpoint plus a caller-supplied
+    # base_url override: this registry is the single authority on where a BYOK
+    # key may be sent, and an arbitrary per-call URL would turn that into a
+    # key-and-prompt exfiltration footgun.
+    #
+    # Choose by where the KEY was issued, not by where the caller is.
     "qwen": ProviderSpec(
         provider_id="qwen",
         openai_compatible=True,
+        # Mainland China (Beijing). Still UNVERIFIED — we hold no mainland key;
+        # only the -intl sibling below has been exercised against the vendor.
         base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",  # UNVERIFIED
         default_model="qwen-max",  # UNVERIFIED
-        capabilities=Capabilities(json_object=True, max_context=32_000),
+        # max_output_tokens is a property of the MODEL, not the region, so the
+        # 8192 ceiling measured on -intl applies here too. See the sibling.
+        capabilities=Capabilities(json_object=True, max_context=32_000, max_output_tokens=8192),
         managed_env_key="QWEN_API_KEY",
+    ),
+    "qwen-intl": ProviderSpec(
+        provider_id="qwen-intl",
+        openai_compatible=True,
+        # Singapore. Verified LIVE 2026-09-14 through this seam: build_provider
+        # -> generate() returned well-formed JSON from model=qwen-max.
+        #
+        # An earlier raw POST also succeeded but proved less than it looked:
+        # it bypassed the seam's request shaping and so missed BOTH 400s below.
+        # "Verified" here means the seam's own request was accepted.
+        base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        default_model="qwen-max",
+        # max_output_tokens=8192 is REQUIRED, not cosmetic. Left at 0
+        # ("uncapped") the seam sends its 16384 default and DashScope rejects
+        # the call outright:
+        #   HTTP 400 InternalError.Algo.InvalidParameter:
+        #   "Range of max_tokens should be [1, 8192]"
+        # Same class of failure as the Groq HTTP 413 the clamp was written for.
+        #
+        # NOTE on json_object=True: genuine, but conditional. DashScope refuses
+        # response_format={"type":"json_object"} unless the word "json" appears
+        # somewhere in the messages —
+        #   HTTP 400: "'messages' must contain the word 'json' in some form"
+        # Kept True because the capability is real and our JSON prompts say
+        # "JSON"; a caller asking for JSON mode with no such word in the prompt
+        # will get a 400 rather than a silent downgrade.
+        capabilities=Capabilities(json_object=True, max_context=32_000, max_output_tokens=8192),
+        managed_env_key="QWEN_API_KEY",
+        model_verified=True,
     ),
     "gemma": ProviderSpec(
         provider_id="gemma",

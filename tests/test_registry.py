@@ -25,12 +25,54 @@ def test_registry_has_the_known_providers():
         "openai",
         "deepseek",
         "qwen",
+        "qwen-intl",
         "gemma",
         "groq",
         "openrouter",
         "gemini",
         "zai",
     }
+
+
+def test_qwen_regions_are_distinct_endpoints():
+    """DashScope is region-split and the halves do not share credentials.
+
+    A key issued in one region fails auth against the other's host, surfacing
+    as LLMAuthError "qwen authentication failed" — indistinguishable from a bad
+    key unless you already know the split exists. Pinning both URLs keeps a
+    well-meaning consolidation of the two entries from silently reintroducing
+    that misdiagnosis.
+    """
+    mainland = PROVIDER_REGISTRY["qwen"]
+    intl = PROVIDER_REGISTRY["qwen-intl"]
+
+    assert "dashscope.aliyuncs.com" in mainland.base_url
+    assert "dashscope-intl.aliyuncs.com" in intl.base_url
+    assert mainland.base_url != intl.base_url
+
+    # Same vendor, so everything except the host must agree — a divergence here
+    # means one region silently drifted from the other.
+    assert mainland.default_model == intl.default_model
+    assert mainland.managed_env_key == intl.managed_env_key
+    assert mainland.capabilities == intl.capabilities
+
+    # Only the endpoint actually called is claimed as verified.
+    assert intl.model_verified is True
+    assert mainland.model_verified is False
+
+
+def test_qwen_declares_its_output_ceiling():
+    """Left at 0 ("uncapped") the seam sends its 16384 default and DashScope
+    rejects the request outright:
+
+        HTTP 400 InternalError.Algo.InvalidParameter:
+        "Range of max_tokens should be [1, 8192]"
+
+    Measured live 2026-09-14 — 8192 succeeds, 16384 does not. The ceiling is a
+    property of the model, so both regions carry it.
+    """
+    for provider_id in ("qwen", "qwen-intl"):
+        assert PROVIDER_REGISTRY[provider_id].capabilities.max_output_tokens == 8192, provider_id
 
 
 def test_anthropic_default_model_is_sonnet_not_opus():

@@ -20,7 +20,18 @@ from wegofwd_llm.registry import (
     validate_selection,
 )
 
-ALL = {"anthropic", "openai", "deepseek", "qwen", "gemma", "groq", "openrouter", "gemini", "zai"}
+ALL = {
+    "anthropic",
+    "openai",
+    "deepseek",
+    "qwen",
+    "qwen-intl",
+    "gemma",
+    "groq",
+    "openrouter",
+    "gemini",
+    "zai",
+}
 
 
 def _mock_client():
