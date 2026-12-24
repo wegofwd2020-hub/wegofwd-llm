@@ -14,11 +14,11 @@ from wegofwd_llm.contract import Capabilities, LLMRequest
 from wegofwd_llm.errors import (
     LLMAuthError,
     LLMConfigurationError,
-    LLMRateLimitError,
-    LLMResponseError,
     LLMError,
     LLMOutageError,
+    LLMRateLimitError,
     LLMRequestError,
+    LLMResponseError,
 )
 from wegofwd_llm.openai_compatible import OpenAICompatibleProvider
 
@@ -144,9 +144,16 @@ def test_missing_usage_flags_estimated():
 
 @pytest.mark.parametrize(
     "status,exc",
-    [(401, LLMAuthError), (403, LLMAuthError), (429, LLMRateLimitError),
-     (500, LLMOutageError), (503, LLMOutageError), (400, LLMRequestError),
-     (422, LLMRequestError), (404, LLMError)],
+    [
+        (401, LLMAuthError),
+        (403, LLMAuthError),
+        (429, LLMRateLimitError),
+        (500, LLMOutageError),
+        (503, LLMOutageError),
+        (400, LLMRequestError),
+        (422, LLMRequestError),
+        (404, LLMError),
+    ],
 )
 def test_http_status_maps_to_typed_error(status, exc):
     p = make_provider(lambda r: httpx.Response(status, json={"error": "x"}))
