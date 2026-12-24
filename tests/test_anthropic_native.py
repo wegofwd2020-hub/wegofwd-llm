@@ -16,11 +16,11 @@ from wegofwd_llm.errors import (
     LLMAuthError,
     LLMConfigurationError,
     LLMError,
+    LLMOutageError,
     LLMRateLimitError,
+    LLMRequestError,
     LLMResponseError,
     LLMTimeoutError,
-    LLMOutageError,
-    LLMRequestError,
 )
 
 KEY = "sk-ant-secret-do-not-leak"

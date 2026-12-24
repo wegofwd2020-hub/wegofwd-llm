@@ -14,11 +14,11 @@ from wegofwd_llm.contract import Capabilities, LLMRequest
 from wegofwd_llm.errors import (
     LLMAuthError,
     LLMConfigurationError,
-    LLMRateLimitError,
-    LLMResponseError,
     LLMError,
     LLMOutageError,
+    LLMRateLimitError,
     LLMRequestError,
+    LLMResponseError,
 )
 from wegofwd_llm.openai_compatible import OpenAICompatibleProvider
 
