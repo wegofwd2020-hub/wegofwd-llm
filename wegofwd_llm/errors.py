@@ -38,7 +38,19 @@ class LLMTimeoutError(LLMError):
 
 
 class LLMResponseError(LLMError):
-    """The provider returned an unusable response (empty, malformed, 5xx)."""
+    """The provider returned an unusable response (empty or malformed body). Specific to
+    this response; it is not evidence that the provider is down."""
+
+
+class LLMRequestError(LLMResponseError):
+    """The provider rejected this specific request (400, 413, 422): the input is the
+    problem, not the run. Callers should route the item to review and keep going."""
+
+
+class LLMOutageError(LLMResponseError):
+    """The provider failed server-side (5xx, including 529 overloaded). Transient, but
+    sustained failure means the provider is down: callers may count consecutive ones
+    and abort the run."""
 
 
 class LLMSchemaError(LLMResponseError):

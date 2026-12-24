@@ -19,6 +19,8 @@ from wegofwd_llm.errors import (
     LLMRateLimitError,
     LLMResponseError,
     LLMTimeoutError,
+    LLMOutageError,
+    LLMRequestError,
 )
 
 KEY = "sk-ant-secret-do-not-leak"
@@ -154,7 +156,12 @@ _MAPPING_CASES = [
     (_status_error(anthropic.AuthenticationError, 401), LLMAuthError),
     (_status_error(anthropic.PermissionDeniedError, 403), LLMAuthError),
     (_status_error(anthropic.RateLimitError, 429), LLMRateLimitError),
-    (_status_error(anthropic.InternalServerError, 500), LLMResponseError),
+    (_status_error(anthropic.InternalServerError, 500), LLMOutageError),
+    (_status_error(anthropic.InternalServerError, 529), LLMOutageError),
+    (_status_error(anthropic.BadRequestError, 400), LLMRequestError),
+    (_status_error(anthropic.UnprocessableEntityError, 422), LLMRequestError),
+    (_status_error(anthropic.NotFoundError, 404), LLMConfigurationError),
+    (_status_error(anthropic.APIStatusError, 402), LLMError),
     (anthropic.APITimeoutError(request=httpx.Request("POST", "https://x")), LLMTimeoutError),
     (
         anthropic.APIConnectionError(message="c", request=httpx.Request("POST", "https://x")),
