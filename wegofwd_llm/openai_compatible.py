@@ -22,6 +22,8 @@ from wegofwd_llm.errors import (
     LLMConfigurationError,
     LLMError,
     LLMRateLimitError,
+    LLMOutageError,
+    LLMRequestError,
     LLMResponseError,
     LLMTimeoutError,
 )
@@ -110,8 +112,13 @@ class OpenAICompatibleProvider(Provider):
             raise LLMAuthError(f"{self.provider_id} authentication failed")
         if resp.status_code == 429:
             raise LLMRateLimitError(f"{self.provider_id} rate limited")
+        if resp.status_code >= 500:
+            raise LLMOutageError(f"{self.provider_id} returned HTTP {resp.status_code}")
+        if resp.status_code in (400, 413, 422):
+            raise LLMRequestError(f"{self.provider_id} rejected the request ({resp.status_code})")
         if resp.status_code >= 400:
-            raise LLMResponseError(f"{self.provider_id} returned HTTP {resp.status_code}")
+            # Unrecognised 4xx (e.g. 402 billing, 404 bad endpoint): run-wide, fail closed.
+            raise LLMError(f"{self.provider_id} returned HTTP {resp.status_code}")
 
         try:
             data = resp.json()

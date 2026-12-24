@@ -24,6 +24,8 @@ from wegofwd_llm.errors import (
     LLMConfigurationError,
     LLMError,
     LLMRateLimitError,
+    LLMOutageError,
+    LLMRequestError,
     LLMResponseError,
     LLMTimeoutError,
 )
@@ -58,8 +60,13 @@ def _map_sdk_error(exc: Exception) -> LLMError:
     if isinstance(exc, anthropic.APIConnectionError):
         return LLMTimeoutError("anthropic connection failed")
     status = getattr(exc, "status_code", None)
-    if isinstance(status, int) and status >= 500:
-        return LLMResponseError("anthropic server error (5xx)")
+    if isinstance(status, int):
+        if status >= 500:
+            return LLMOutageError("anthropic server error (5xx)")
+        if status in (400, 413, 422):  # this request is bad, not the provider or the run
+            return LLMRequestError(f"anthropic rejected the request ({status})")
+        if status == 404:  # unknown model or endpoint: every row would fail the same way
+            return LLMConfigurationError("anthropic endpoint or model not found (404)")
     return LLMError("anthropic call failed")
 
 
